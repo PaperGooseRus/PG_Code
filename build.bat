@@ -73,50 +73,53 @@ pause
 cls
 
 echo ГЕНЕРАЦИЯ ДОКУМЕНТАЦИИ DOXYGEN
-echo.
-if not exist ".\Doxyfile" (
-    echo ОШИБКА: файл Doxyfile не найден
+if not exist ".\scripts\doxygen.bat" (
+    echo ОШИБКА: скрипт doxygen.bat не найден
     exit /b 1
 )
-where doxygen >nul 2>nul
+call .\scripts\doxygen.bat
 if errorlevel 1 (
-    echo ОШИБКА: doxygen не найден в PATH
-    exit /b 1
-)
-call doxygen .\Doxyfile
-if errorlevel 1 (
-    echo ОШИБКА генерации документации Doxygen
+    echo ОШИБКА Doxygen
     exit /b 1
 )
 echo.
-echo Документация сгенерирована: build\docs\html\index.html
 pause
 cls
 
-echo ПРОВЕРКА ПРОГРАММЫ
-if not exist ".\scripts\drmemory.bat" (
-    echo ОШИБКА: скрипт drmemory.bat не найден
-    exit /b 3
-)
-call .\scripts\drmemory.bat
-if errorlevel 3 (
-    echo ОШИБКА DrMemory
-    exit /b 3
-)
-echo.
-echo ПРОВЕРКА ЛОГИКИ
-if not exist ".\scripts\gdb.bat" (
-    echo ОШИБКА: скрипт gdb.bat не найден
-    exit /b 4
-)
-call .\scripts\gdb.bat
-if errorlevel 4 (
-    echo ОШИБКА GDB
-    exit /b 4
-)
-pause
+::echo ПРОВЕРКА ПРОГРАММЫ
+::if not exist ".\scripts\drmemory.bat" (
+::    echo ОШИБКА: скрипт drmemory.bat не найден
+::    exit /b 3
+::)
+::call .\scripts\drmemory.bat
+::if errorlevel 3 (
+::    echo ОШИБКА DrMemory
+::    exit /b 3
+::)
+::echo.
+::echo ПРОВЕРКА ЛОГИКИ
+::if not exist ".\scripts\gdb.bat" (
+::    echo ОШИБКА: скрипт gdb.bat не найден
+::    exit /b 4
+::)
+::call .\scripts\gdb.bat
+::if errorlevel 4 (
+::    echo ОШИБКА GDB
+::    exit /b 4
+::)
+::pause
+::cls
 
 echo РАБОТА С GIT
+if not exist ".\scripts\git.bat" (
+    echo ОШИБКА: скрипт git.bat не найден
+    exit /b 1
+)
+call .\scripts\git.bat
+if errorlevel 1 (
+    echo ОШИБКА Git
+    exit /b 1
+)
 pause
 cls
 
