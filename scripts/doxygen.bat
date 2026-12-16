@@ -1,43 +1,27 @@
 @echo off
-setlocal EnableDelayedExpansion
+setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
-
-cls
-
-echo ГЕНЕРАЦИЯ ДОКУМЕНТАЦИИ DOXYGEN
-echo.
-
-if not exist ".\Doxyfile" (
-    echo ОШИБКА: файл Doxyfile не найден
-    endlocal
-    exit /b 1
+cd /d "%~dp0.." || exit /b 1
+echo === ГЕНЕРАЦИЯ ДОКУМЕНТАЦИИ DOXYGEN ===
+if not exist "Doxyfile" (echo [FAIL] Файл Doxyfile не найден. & exit /b 1)
+where doxygen.exe || (echo [FAIL] Добавьте Doxygen в PATH. & exit /b 1)
+doxygen.exe --version || exit /b 1
+if not exist "build\" (
+    mkdir "build" || exit /b 1
 )
-
-where doxygen >nul 2>nul
-if errorlevel 1 (
-    echo ОШИБКА: doxygen не найден в PATH
-    echo Установите Doxygen и добавьте его в PATH
-    endlocal
-    exit /b 1
-)
-
-rem Убедимся, что каталог build существует
-if not exist "build" mkdir build
-
-call doxygen .\Doxyfile
-if errorlevel 1 (
-    echo ОШИБКА генерации документации Doxygen
-    endlocal
-    exit /b 1
-)
-
+echo Конфигурация: "%CD%\Doxyfile"
+echo Результат:    "%CD%\build\docs\html\index.html"
+rem Старый index.html не должен маскировать неудачную генерацию.
+if exist "build\docs\html\index.html" del /q "build\docs\html\index.html"
+if exist "build\docs\html\index.html" (echo [FAIL] Старый индекс не удалён. & exit /b 1)
+doxygen.exe "Doxyfile"
+set "DOC_RC=%errorlevel%"
+echo Код Doxygen: %DOC_RC%
+if not "%DOC_RC%"=="0" exit /b %DOC_RC%
 if not exist "build\docs\html\index.html" (
-    echo ОШИБКА: документация не найдена в build\docs\html\index.html
-    echo Проверьте параметр OUTPUT_DIRECTORY в Doxyfile
-    endlocal
+    echo [FAIL] index.html отсутствует. Проверьте OUTPUT_DIRECTORY и GENERATE_HTML.
     exit /b 1
 )
-
-echo.
-echo Документация сгенерирована: build\docs\html\index.html
-endlocal
+echo [PASS] Документация сгенерирована: "%CD%\build\docs\html\index.html"
+if /i "%~1"=="-Open" start "" "%CD%\build\docs\html\index.html"
+exit /b 0

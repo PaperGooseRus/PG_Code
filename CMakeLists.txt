@@ -1,10 +1,35 @@
 cmake_minimum_required(VERSION 3.20)
 
+# Версия хранится в config: пустой/отсутствующий компонент означает 0.
+foreach(component MAJOR MINOR PATCH RC)
+    set(value "0")
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/config/${component}.txt")
+        file(READ "${CMAKE_CURRENT_SOURCE_DIR}/config/${component}.txt" value)
+        string(STRIP "${value}" value)
+        if(value STREQUAL "")
+            set(value "0")
+        endif()
+    endif()
+    if(NOT value MATCHES "^[0-9]+$")
+        message(FATAL_ERROR "Invalid version component: ${component}")
+    endif()
+    string(REGEX REPLACE "^0+" "" value "${value}")
+    if(value STREQUAL "")
+        set(value "0")
+    endif()
+    string(LENGTH "${value}" version_length)
+    if(version_length GREATER 9)
+        message(FATAL_ERROR "Version component too large: ${component}")
+    endif()
+    set(VERSION_${component} "${value}")
+endforeach()
 project(PaperGoose_Code
-    VERSION 0.1.0
+    VERSION ${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}
     DESCRIPTION "PaperGoose Code Project"
     LANGUAGES C CXX
 )
+
+message(STATUS "Версия до завершения проверок: ${PROJECT_VERSION}-RC${VERSION_RC}")
 
 # --- Стандарты языка ---
 set(CMAKE_C_STANDARD 11)
@@ -24,7 +49,6 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
 # --- Включаемые каталоги ---
-include_directories(${CMAKE_SOURCE_DIR}/inc)
 
 # ============================================================
 # Чтение конфигурации сборки из config/
@@ -65,6 +89,11 @@ if(NOT CMAKE_BUILD_TYPE)
     message(STATUS "CMAKE_BUILD_TYPE установлен из config/BUILD_TYPE.txt: ${CMAKE_BUILD_TYPE}")
 endif()
 
+set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release RelWithDebInfo MinSizeRel)
+if(NOT CMAKE_BUILD_TYPE MATCHES "^(Debug|Release|RelWithDebInfo|MinSizeRel)$")
+    message(FATAL_ERROR "Unsupported CMAKE_BUILD_TYPE: ${CMAKE_BUILD_TYPE}")
+endif()
+
 separate_arguments(C_FLAGS_LIST   UNIX_COMMAND "${CONFIG_C_FLAGS}")
 separate_arguments(CXX_FLAGS_LIST UNIX_COMMAND "${CONFIG_CXX_FLAGS}")
 separate_arguments(LINK_FLAGS_LIST UNIX_COMMAND "${CONFIG_LINK_FLAGS}")
@@ -73,30 +102,46 @@ separate_arguments(LINK_FLAGS_LIST UNIX_COMMAND "${CONFIG_LINK_FLAGS}")
 # Сбор исходников
 # ============================================================
 
-file(GLOB_RECURSE PROJECT_SOURCES
+file(GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/src/*.c
     ${CMAKE_SOURCE_DIR}/src/*.cpp
+    ${CMAKE_SOURCE_DIR}/src/*.cc
+    ${CMAKE_SOURCE_DIR}/src/*.cxx
+    ${CMAKE_SOURCE_DIR}/inc/*.c
+    ${CMAKE_SOURCE_DIR}/inc/*.cpp
+    ${CMAKE_SOURCE_DIR}/inc/*.cc
+    ${CMAKE_SOURCE_DIR}/inc/*.cxx
 )
 
-file(GLOB_RECURSE PROJECT_HEADERS
+file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/inc/*.h
     ${CMAKE_SOURCE_DIR}/inc/*.hpp
+    ${CMAKE_SOURCE_DIR}/inc/*.hh
+    ${CMAKE_SOURCE_DIR}/inc/*.hxx
+    ${CMAKE_SOURCE_DIR}/src/*.h
+    ${CMAKE_SOURCE_DIR}/src/*.hpp
+    ${CMAKE_SOURCE_DIR}/src/*.hh
+    ${CMAKE_SOURCE_DIR}/src/*.hxx
 )
 
 # Если main.cpp лежит в корне — добавляем его к исходникам
-if(EXISTS ${CMAKE_SOURCE_DIR}/main.cpp)
-    list(APPEND PROJECT_SOURCES ${CMAKE_SOURCE_DIR}/main.cpp)
+if(EXISTS "${CMAKE_SOURCE_DIR}/main.cpp" AND EXISTS "${CMAKE_SOURCE_DIR}/main.c")
+    message(FATAL_ERROR "Both main.cpp and main.c are present; choose one entry point")
+elseif(EXISTS "${CMAKE_SOURCE_DIR}/main.c")
+    list(APPEND PROJECT_SOURCES "${CMAKE_SOURCE_DIR}/main.c")
+elseif(EXISTS "${CMAKE_SOURCE_DIR}/main.cpp")
+    list(APPEND PROJECT_SOURCES "${CMAKE_SOURCE_DIR}/main.cpp")
     message(STATUS "Добавлен корневой main.cpp")
 endif()
 
-# Fallback на случай опечатки mian.cpp
+list(REMOVE_DUPLICATES PROJECT_SOURCES)
+list(SORT PROJECT_SOURCES)
+string(REPLACE ";" "\n" SOURCE_LIST_TEXT "${PROJECT_SOURCES}")
+file(WRITE "${CMAKE_BINARY_DIR}/papergoose-sources.txt" "${SOURCE_LIST_TEXT}\n")
+message(STATUS "Список единиц трансляции: ${PROJECT_SOURCES}")
+
 if(NOT PROJECT_SOURCES)
-    if(EXISTS ${CMAKE_SOURCE_DIR}/mian.cpp)
-        message(STATUS "В src нет исходников, используется mian.cpp из корня")
-        set(PROJECT_SOURCES ${CMAKE_SOURCE_DIR}/mian.cpp)
-    else()
-        message(FATAL_ERROR "Не найдено ни одного исходного файла C/C++")
-    endif()
+    message(FATAL_ERROR "Не найдено ни одного исходного файла C/C++")
 endif()
 
 # ============================================================
@@ -115,13 +160,13 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 # --- Флаги компилятора из config/ ---
 if(C_FLAGS_LIST)
     target_compile_options(${PROJECT_NAME} PRIVATE
-        $<$<COMPILE_LANGUAGE:C>:${C_FLAGS_LIST}>
+        "$<$<COMPILE_LANGUAGE:C>:${C_FLAGS_LIST}>"
     )
 endif()
 
 if(CXX_FLAGS_LIST)
     target_compile_options(${PROJECT_NAME} PRIVATE
-        $<$<COMPILE_LANGUAGE:CXX>:${CXX_FLAGS_LIST}>
+        "$<$<COMPILE_LANGUAGE:CXX>:${CXX_FLAGS_LIST}>"
     )
 endif()
 
@@ -162,4 +207,11 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/config)
             $<TARGET_FILE_DIR:${PROJECT_NAME}>/config
         COMMENT "Копирование config в каталог сборки"
     )
+endif()
+
+# Smoke test of the actual application target (not an arbitrary CMake helper).
+include(CTest)
+if(BUILD_TESTING)
+    add_test(NAME application_smoke COMMAND $<TARGET_FILE:${PROJECT_NAME}>)
+    set_tests_properties(application_smoke PROPERTIES TIMEOUT 15 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 endif()

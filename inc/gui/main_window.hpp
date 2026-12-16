@@ -3,11 +3,11 @@
 
 class main_window_t {
 private:
-    // pass
+  // pass
 
 public:
-    main_window_t();
-    ~main_window_t();
+  main_window_t();
+  ~main_window_t();
 };
 
 #endif // INC_GUI_MAIN_WINDOW_HPP

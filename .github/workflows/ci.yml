@@ -1,27 +1,21 @@
 name: CI
-
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
 
 jobs:
   build-and-check:
-    name: Build & Static Analysis (Windows / GCC UCRT64)
     runs-on: windows-latest
-
     defaults:
       run:
-        shell: msys2 {0}
-
+        shell: cmd
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup MSYS2 with UCRT64 toolchain
-        uses: msys2/setup-msys2@v2
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        id: msys2
         with:
           msystem: UCRT64
           update: true
@@ -31,51 +25,41 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-clang
-            mingw-w64-ucrt-x86_64-clang-tools
+            mingw-w64-ucrt-x86_64-clang-tools-extra
+            mingw-w64-ucrt-x86_64-gdb
             doxygen
             graphviz
-
-      - name: Verify toolchain
+      - name: BAT help and invalid option
         run: |
-          gcc --version
-          cmake --version
-          ninja --version
-          clang-format --version
-          clang-tidy --version
-          doxygen --version
-
-      - name: Configure CMake
+          call build.bat -Help || exit /b 1
+          call build.bat -InvalidOption
+          if not errorlevel 2 exit /b 1
+          exit /b 0
+      - name: Git and RC regression test
+        run: call tests\git_version_test.bat
+      - name: Pipeline failure and skip regression test
         run: |
-          cmake -S . -B build -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-
-      - name: Build
-        run: cmake --build build
-
-      - name: clang-format check
+          set "PATH=${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin;%PATH%;${{ steps.msys2.outputs.msys2-location }}\usr\bin"
+          call tests\pipeline_test.bat
+          exit /b %errorlevel%
+      - name: Full BAT pipeline (no Git side effects)
         run: |
-          git ls-files -z -- '*.c' '*.h' '*.cpp' '*.hpp' | \
-            xargs -0 -r clang-format --dry-run --Werror
-        continue-on-error: false
-
-      - name: clang-tidy
-        run: |
-          if [ -f build/compile_commands.json ]; then
-            clang-tidy -p build --quiet $(git ls-files '*.cpp' '*.c')
-          else
-            echo "compile_commands.json not found, skipping clang-tidy"
-            exit 1
-          fi
-        continue-on-error: false
-
-      - name: Generate Doxygen documentation
-        run: |
-          doxygen Doxyfile
-          test -f build/docs/html/index.html
-        continue-on-error: false
-
+          set "PATH=${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin;%PATH%;${{ steps.msys2.outputs.msys2-location }}\usr\bin"
+          call build.bat -NoPause -NoGit -Gdb
+          if errorlevel 1 exit /b 1
+          git diff --exit-code -- config/
+          if errorlevel 1 exit /b 1
+          git diff --exit-code -- "*.c" "*.cpp" "*.cc" "*.cxx" "*.h" "*.hpp" "*.hh" "*.hxx"
+          exit /b %errorlevel%
+      - name: Upload stage logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-logs
+          path: logs/
+          if-no-files-found: ignore
       - name: Upload Doxygen artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: doxygen-html

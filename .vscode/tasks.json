@@ -9,31 +9,84 @@
                 "kind": "build",
                 "isDefault": true
             },
-            "problemMatcher": []
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "shell": {
+                    "executable": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c"
+                    ]
+                }
+            },
+            "args": [
+                "-NoPause"
+            ]
         },
         {
             "label": "clang-format (scripts)",
             "type": "shell",
             "command": ".\\scripts\\clangformat.bat",
-            "problemMatcher": []
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "shell": {
+                    "executable": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c"
+                    ]
+                }
+            }
         },
         {
             "label": "clang-tidy (scripts)",
             "type": "shell",
             "command": ".\\scripts\\clangtidy.bat",
-            "problemMatcher": []
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "shell": {
+                    "executable": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c"
+                    ]
+                }
+            }
         },
         {
             "label": "Doxygen (scripts)",
             "type": "shell",
             "command": ".\\scripts\\doxygen.bat",
-            "problemMatcher": []
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "shell": {
+                    "executable": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c"
+                    ]
+                }
+            }
         },
         {
             "label": "Git Auto-Commit (scripts)",
             "type": "shell",
             "command": ".\\scripts\\git.bat",
-            "problemMatcher": []
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "shell": {
+                    "executable": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c"
+                    ]
+                }
+            }
         },
         {
             "label": "Compile Active File (g++)",
@@ -41,6 +94,8 @@
             "command": "C:/msys64/ucrt64/bin/g++.exe",
             "args": [
                 "-std=c++17",
+                "-I",
+                "${workspaceFolder}/inc",
                 "-Wall",
                 "-Wextra",
                 "-fsyntax-only",
@@ -49,6 +104,58 @@
             "problemMatcher": [
                 "$gcc"
             ]
+        },
+        {
+            "label": "Build for Debug (no Git)",
+            "type": "shell",
+            "command": ".\\build.bat",
+            "args": [
+                "-NoPause",
+                "-NoGit"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "shell": {
+                    "executable": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c"
+                    ]
+                }
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Dr. Memory (scripts)",
+            "type": "shell",
+            "command": ".\\scripts\\drmemory.bat",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "shell": {
+                    "executable": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c"
+                    ]
+                }
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "GDB (scripts)",
+            "type": "shell",
+            "command": ".\\scripts\\gdb.bat",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "shell": {
+                    "executable": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c"
+                    ]
+                }
+            },
+            "problemMatcher": []
         }
     ]
 }
