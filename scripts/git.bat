@@ -274,10 +274,7 @@ set "VALUE=0"
 set "VERSION_FILE=config\%~1.txt"
 if not exist "%VERSION_FILE%" goto component_done
 for %%F in ("%VERSION_FILE%") do if "%%~zF"=="0" goto component_done
-rem Только одна непустая строка из цифр; никаких выражений set /a из файла.
-findstr /r /v /x /c:"[ 	]*[0-9][0-9]*[ 	]*" /c:"[ 	]*" "%VERSION_FILE%" >nul
-if errorlevel 2 goto bad_component
-if not errorlevel 1 goto bad_component
+rem Читаем все строки, считаем их и берём первую; for /f снимает CRLF/LF.
 set "LINES=0"
 for /f "usebackq tokens=1" %%V in ("%VERSION_FILE%") do (
     set /a "LINES+=1"
@@ -285,6 +282,7 @@ for /f "usebackq tokens=1" %%V in ("%VERSION_FILE%") do (
 )
 if "%LINES%"=="0" goto component_done
 if not "%LINES%"=="1" goto bad_component
+rem Проверяем, что значение состоит только из цифр (без \r, пробелов и т.п.).
 echo(%VALUE%| findstr /r /x "[0-9][0-9]*" >nul
 if errorlevel 1 goto bad_component
 :strip_zero

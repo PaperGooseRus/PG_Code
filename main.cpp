@@ -11,11 +11,11 @@ int main(int argc, char *argv[]) {
     return 0;
   }
 
-  std::cout << "START PaperGoose_Code" << std::endl;
+  std::cout << "START James Moriarty" << std::endl;
 
   main_window_t main_window;
   int status = main_window_t::run_application(argc, argv);
 
-  std::cout << "EXIT PaperGoose_Code: " << status << std::endl;
+  std::cout << "EXIT James Moriarty: " << status << std::endl;
   return status;
 }
