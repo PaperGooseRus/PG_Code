@@ -26,7 +26,61 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 # --- Включаемые каталоги ---
 include_directories(${CMAKE_SOURCE_DIR}/inc)
 
-# --- Сбор исходников ---
+# ============================================================
+# Чтение конфигурации сборки из config/
+# ============================================================
+
+# Функция чтения одного файла конфигурации.
+# NAME          — имя файла в config/
+# DEFAULT_VALUE — значение, если файл отсутствует или пуст
+# OUT_VAR       — имя переменной, куда записать результат
+function(read_config_file NAME DEFAULT_VALUE OUT_VAR)
+    set(FILE "${CMAKE_SOURCE_DIR}/config/${NAME}")
+    if(EXISTS "${FILE}")
+        file(READ "${FILE}" CONTENT)
+        string(STRIP "${CONTENT}" CONTENT)
+        # Заменяем переводы строк на пробелы (флаги могут быть в несколько строк)
+        string(REPLACE "\n" " " CONTENT "${CONTENT}")
+        string(REPLACE "\r" " " CONTENT "${CONTENT}")
+        string(STRIP "${CONTENT}" CONTENT)
+        if(CONTENT STREQUAL "")
+            set(${OUT_VAR} "${DEFAULT_VALUE}" PARENT_SCOPE)
+            message(STATUS "config/${NAME}: пуст, используется значение по умолчанию: ${DEFAULT_VALUE}")
+        else()
+            set(${OUT_VAR} "${CONTENT}" PARENT_SCOPE)
+            message(STATUS "config/${NAME}: ${CONTENT}")
+        endif()
+    else()
+        set(${OUT_VAR} "${DEFAULT_VALUE}" PARENT_SCOPE)
+        message(STATUS "config/${NAME}: не найден, используется значение по умолчанию: ${DEFAULT_VALUE}")
+    endif()
+endfunction()
+
+# Значения по умолчанию для MSVC (проект собирается Ninja + MSVC)
+set(DEFAULT_C_FLAGS   "/W4")
+set(DEFAULT_CXX_FLAGS "/W4")
+set(DEFAULT_LINK_FLAGS "")
+
+read_config_file("BUILD_TYPE.txt" "Debug" CONFIG_BUILD_TYPE)
+read_config_file("C_FLAGS.txt"    "${DEFAULT_C_FLAGS}"   CONFIG_C_FLAGS)
+read_config_file("CXX_FLAGS.txt"  "${DEFAULT_CXX_FLAGS}" CONFIG_CXX_FLAGS)
+read_config_file("LINK_FLAGS.txt" "${DEFAULT_LINK_FLAGS}" CONFIG_LINK_FLAGS)
+
+# Тип сборки, если не задан явно
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE "${CONFIG_BUILD_TYPE}" CACHE STRING "Тип сборки" FORCE)
+    message(STATUS "CMAKE_BUILD_TYPE установлен из config/BUILD_TYPE.txt: ${CMAKE_BUILD_TYPE}")
+endif()
+
+# Разбор строк флагов в списки
+separate_arguments(C_FLAGS_LIST   UNIX_COMMAND "${CONFIG_C_FLAGS}")
+separate_arguments(CXX_FLAGS_LIST UNIX_COMMAND "${CONFIG_CXX_FLAGS}")
+separate_arguments(LINK_FLAGS_LIST UNIX_COMMAND "${CONFIG_LINK_FLAGS}")
+
+# ============================================================
+# Сбор исходников
+# ============================================================
+
 file(GLOB_RECURSE PROJECT_SOURCES
     ${CMAKE_SOURCE_DIR}/src/*.c
     ${CMAKE_SOURCE_DIR}/src/*.cpp
@@ -43,7 +97,10 @@ if(NOT PROJECT_SOURCES)
     set(PROJECT_SOURCES ${CMAKE_SOURCE_DIR}/mian.cpp)
 endif()
 
-# --- Исполняемый файл ---
+# ============================================================
+# Исполняемый файл
+# ============================================================
+
 add_executable(${PROJECT_NAME}
     ${PROJECT_SOURCES}
     ${PROJECT_HEADERS}
@@ -53,19 +110,27 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/inc
 )
 
-# --- Предупреждения компилятора ---
-if(MSVC)
-    target_compile_options(${PROJECT_NAME} PRIVATE /W4)
-else()
-    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
+# --- Флаги компилятора и компоновщика из config/ ---
+if(C_FLAGS_LIST)
+    target_compile_options(${PROJECT_NAME} PRIVATE
+        $<$<COMPILE_LANGUAGE:C>:${C_FLAGS_LIST}>
+    )
 endif()
 
-# --- Опции отладки/релиза ---
-if(NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE Debug CACHE STRING "Тип сборки" FORCE)
+if(CXX_FLAGS_LIST)
+    target_compile_options(${PROJECT_NAME} PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:${CXX_FLAGS_LIST}>
+    )
 endif()
 
-# --- Цель для генерации документации Doxygen ---
+if(LINK_FLAGS_LIST)
+    target_link_options(${PROJECT_NAME} PRIVATE ${LINK_FLAGS_LIST})
+endif()
+
+# ============================================================
+# Документация Doxygen
+# ============================================================
+
 find_package(Doxygen QUIET)
 if(DOXYGEN_FOUND)
     add_custom_target(docs
@@ -75,10 +140,13 @@ if(DOXYGEN_FOUND)
         VERBATIM
     )
 else()
-    message(STATUS "Doxygen не найден — цель docs недоступна")
+    message(STATUS "Doxygen не найден - цель docs недоступна")
 endif()
 
-# --- Копирование config в каталог сборки (по необходимости) ---
+# ============================================================
+# Копирование config в каталог сборки
+# ============================================================
+
 if(EXISTS ${CMAKE_SOURCE_DIR}/config)
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
