@@ -30,16 +30,11 @@ include_directories(${CMAKE_SOURCE_DIR}/inc)
 # Чтение конфигурации сборки из config/
 # ============================================================
 
-# Функция чтения одного файла конфигурации.
-# NAME          — имя файла в config/
-# DEFAULT_VALUE — значение, если файл отсутствует или пуст
-# OUT_VAR       — имя переменной, куда записать результат
 function(read_config_file NAME DEFAULT_VALUE OUT_VAR)
     set(FILE "${CMAKE_SOURCE_DIR}/config/${NAME}")
     if(EXISTS "${FILE}")
         file(READ "${FILE}" CONTENT)
         string(STRIP "${CONTENT}" CONTENT)
-        # Заменяем переводы строк на пробелы (флаги могут быть в несколько строк)
         string(REPLACE "\n" " " CONTENT "${CONTENT}")
         string(REPLACE "\r" " " CONTENT "${CONTENT}")
         string(STRIP "${CONTENT}" CONTENT)
@@ -56,9 +51,8 @@ function(read_config_file NAME DEFAULT_VALUE OUT_VAR)
     endif()
 endfunction()
 
-# Значения по умолчанию для MSVC (проект собирается Ninja + MSVC)
-set(DEFAULT_C_FLAGS   "/W4")
-set(DEFAULT_CXX_FLAGS "/W4")
+set(DEFAULT_C_FLAGS   "-Wall -Wextra")
+set(DEFAULT_CXX_FLAGS "-Wall -Wextra")
 set(DEFAULT_LINK_FLAGS "")
 
 read_config_file("BUILD_TYPE.txt" "Debug" CONFIG_BUILD_TYPE)
@@ -66,13 +60,11 @@ read_config_file("C_FLAGS.txt"    "${DEFAULT_C_FLAGS}"   CONFIG_C_FLAGS)
 read_config_file("CXX_FLAGS.txt"  "${DEFAULT_CXX_FLAGS}" CONFIG_CXX_FLAGS)
 read_config_file("LINK_FLAGS.txt" "${DEFAULT_LINK_FLAGS}" CONFIG_LINK_FLAGS)
 
-# Тип сборки, если не задан явно
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "${CONFIG_BUILD_TYPE}" CACHE STRING "Тип сборки" FORCE)
     message(STATUS "CMAKE_BUILD_TYPE установлен из config/BUILD_TYPE.txt: ${CMAKE_BUILD_TYPE}")
 endif()
 
-# Разбор строк флагов в списки
 separate_arguments(C_FLAGS_LIST   UNIX_COMMAND "${CONFIG_C_FLAGS}")
 separate_arguments(CXX_FLAGS_LIST UNIX_COMMAND "${CONFIG_CXX_FLAGS}")
 separate_arguments(LINK_FLAGS_LIST UNIX_COMMAND "${CONFIG_LINK_FLAGS}")
@@ -91,10 +83,20 @@ file(GLOB_RECURSE PROJECT_HEADERS
     ${CMAKE_SOURCE_DIR}/inc/*.hpp
 )
 
-# Если в src пока нет файлов — используем корневой mian.cpp как временную точку входа
+# Если main.cpp лежит в корне — добавляем его к исходникам
+if(EXISTS ${CMAKE_SOURCE_DIR}/main.cpp)
+    list(APPEND PROJECT_SOURCES ${CMAKE_SOURCE_DIR}/main.cpp)
+    message(STATUS "Добавлен корневой main.cpp")
+endif()
+
+# Fallback на случай опечатки mian.cpp
 if(NOT PROJECT_SOURCES)
-    message(STATUS "В src нет исходников, используется mian.cpp из корня")
-    set(PROJECT_SOURCES ${CMAKE_SOURCE_DIR}/mian.cpp)
+    if(EXISTS ${CMAKE_SOURCE_DIR}/mian.cpp)
+        message(STATUS "В src нет исходников, используется mian.cpp из корня")
+        set(PROJECT_SOURCES ${CMAKE_SOURCE_DIR}/mian.cpp)
+    else()
+        message(FATAL_ERROR "Не найдено ни одного исходного файла C/C++")
+    endif()
 endif()
 
 # ============================================================
@@ -110,7 +112,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/inc
 )
 
-# --- Флаги компилятора и компоновщика из config/ ---
+# --- Флаги компилятора из config/ ---
 if(C_FLAGS_LIST)
     target_compile_options(${PROJECT_NAME} PRIVATE
         $<$<COMPILE_LANGUAGE:C>:${C_FLAGS_LIST}>
@@ -123,6 +125,12 @@ if(CXX_FLAGS_LIST)
     )
 endif()
 
+# --- Определение DEBUG для Debug-сборки ---
+target_compile_definitions(${PROJECT_NAME} PRIVATE
+    $<$<CONFIG:Debug>:DEBUG>
+)
+
+# --- Флаги компоновщика из config/ ---
 if(LINK_FLAGS_LIST)
     target_link_options(${PROJECT_NAME} PRIVATE ${LINK_FLAGS_LIST})
 endif()

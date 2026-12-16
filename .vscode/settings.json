@@ -51,7 +51,9 @@
         "build/compile_commands.json": true,
         "build/cmake_install.cmake": true,
         "build/CTestTestfile.cmake": true,
-        ".vscode/*.json": true,
-        ".vscode/settings.json": false
+        ".vscode/tasks.json": true,
+        ".vscode/launch.json": true,
+        ".vscode/c_cpp_properties.json": true,
+        ".vscode/extensions.json": true
     }
 }
