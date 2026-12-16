@@ -22,7 +22,58 @@ if errorlevel 1 (
     exit /b 1
 )
 
-rem Собираем список изменённых файлов (tracked + untracked)
+rem --- Чтение компонентов версии ---
+set "MAJOR=0"
+set "MINOR=0"
+set "PATCH=0"
+set "RC=0"
+
+if exist "config\MAJOR.txt" (
+    for /f "usebackq delims=" %%V in ("config\MAJOR.txt") do (
+        if not defined MAJOR_READ set "MAJOR=%%V" & set "MAJOR_READ=1"
+    )
+)
+if exist "config\MINOR.txt" (
+    for /f "usebackq delims=" %%V in ("config\MINOR.txt") do (
+        if not defined MINOR_READ set "MINOR=%%V" & set "MINOR_READ=1"
+    )
+)
+if exist "config\PATCH.txt" (
+    for /f "usebackq delims=" %%V in ("config\PATCH.txt") do (
+        if not defined PATCH_READ set "PATCH=%%V" & set "PATCH_READ=1"
+    )
+)
+if exist "config\RC.txt" (
+    for /f "usebackq delims=" %%V in ("config\RC.txt") do (
+        if not defined RC_READ set "RC=%%V" & set "RC_READ=1"
+    )
+)
+
+rem Убираем возможные пробелы/переводы строк
+set "MAJOR=!MAJOR: =!"
+set "MINOR=!MINOR: =!"
+set "PATCH=!PATCH: =!"
+set "RC=!RC: =!"
+
+set "OLD_VERSION=!MAJOR!.!MINOR!.!PATCH!-RC!RC!"
+
+rem --- Инкремент RC ---
+set /a RC=!RC!+1
+set "NEW_VERSION=!MAJOR!.!MINOR!.!PATCH!-RC!RC!"
+
+echo Старая версия: !OLD_VERSION!
+echo Новая версия:  !NEW_VERSION!
+echo.
+
+rem Записываем новый RC в файл
+> "config\RC.txt" echo !RC!
+if errorlevel 1 (
+    echo ОШИБКА: не удалось записать config\RC.txt
+    endlocal
+    exit /b 1
+)
+
+rem --- Анализ изменений в git ---
 set "CHANGED_CODE=0"
 set "CHANGED_CONFIG=0"
 
@@ -43,16 +94,10 @@ echo Изменённых файлов в config: !CHANGED_CONFIG!
 echo Изменённых файлов вне config: !CHANGED_CODE!
 echo.
 
-rem Если изменений нет вообще - выходим успешно
-if !CHANGED_CONFIG! equ 0 if !CHANGED_CODE! equ 0 (
-    echo Нет изменений для коммита
-    endlocal
-    exit /b 0
-)
-
-rem Если изменились ТОЛЬКО файлы в config - не коммитим
+rem Если изменений вне config нет - коммит не делаем
 if !CHANGED_CODE! equ 0 (
-    echo Изменились только файлы в config - коммит не требуется
+    echo Изменений в коде нет - коммит не требуется
+    echo RC увеличен до !RC! и сохранён в config\RC.txt
     endlocal
     exit /b 0
 )
@@ -60,19 +105,6 @@ if !CHANGED_CODE! equ 0 (
 echo Обнаружены изменения в коде - выполняем автокоммит
 echo.
 
-rem Читаем текущую версию из config\version.txt (если есть)
-set "VERSION=unknown"
-set "VERSION_READ="
-if exist "config\version.txt" (
-    for /f "usebackq delims=" %%V in ("config\version.txt") do (
-        if not defined VERSION_READ (
-            set "VERSION=%%V"
-            set "VERSION_READ=1"
-        )
-    )
-)
-
-rem Добавляем все изменения
 git add -A
 if errorlevel 1 (
     echo ОШИБКА: git add
@@ -80,8 +112,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-rem Формируем сообщение коммита
-set "COMMIT_MSG=Auto-commit: build successful (version !VERSION!)"
+set "COMMIT_MSG=Auto-commit: build successful (version !NEW_VERSION!)"
 
 git commit -m "!COMMIT_MSG!"
 if errorlevel 1 (
