@@ -175,7 +175,7 @@ if %CHANGED_CODE% EQU 0 (
 echo Автокоммит версии %NEW_VERSION%.
 echo Внимание: сохраняются все изменения проекта вне служебных каталогов.
 set "INDEX_DIRTY=1"
-git.exe add -A -- . ":(exclude)build/**" ":(exclude)logs/**" ":(exclude).cache/**" ":(exclude).vs/**" || goto rollback
+git.exe add -A -- . || goto rollback
 git.exe ls-files --error-unmatch "config/RC.txt" >nul || goto rollback
 git.exe diff --cached --stat || goto rollback
 git.exe commit -m "Auto-commit: build successful (version %NEW_VERSION%)" || goto rollback
