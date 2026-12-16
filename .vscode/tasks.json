@@ -1,0 +1,54 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Full Build (build.bat)",
+            "type": "shell",
+            "command": ".\\build.bat",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "clang-format (scripts)",
+            "type": "shell",
+            "command": ".\\scripts\\clangformat.bat",
+            "problemMatcher": []
+        },
+        {
+            "label": "clang-tidy (scripts)",
+            "type": "shell",
+            "command": ".\\scripts\\clangtidy.bat",
+            "problemMatcher": []
+        },
+        {
+            "label": "Doxygen (scripts)",
+            "type": "shell",
+            "command": ".\\scripts\\doxygen.bat",
+            "problemMatcher": []
+        },
+        {
+            "label": "Git Auto-Commit (scripts)",
+            "type": "shell",
+            "command": ".\\scripts\\git.bat",
+            "problemMatcher": []
+        },
+        {
+            "label": "Compile Active File (g++)",
+            "type": "shell",
+            "command": "C:/msys64/ucrt64/bin/g++.exe",
+            "args": [
+                "-std=c++17",
+                "-Wall",
+                "-Wextra",
+                "-fsyntax-only",
+                "${file}"
+            ],
+            "problemMatcher": [
+                "$gcc"
+            ]
+        }
+    ]
+}

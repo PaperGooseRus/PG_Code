@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-and-check:
+    name: Build & Static Analysis (Windows / GCC UCRT64)
+    runs-on: windows-latest
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 with UCRT64 toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            base-devel
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-clang-tools
+            doxygen
+            graphviz
+
+      - name: Verify toolchain
+        run: |
+          gcc --version
+          cmake --version
+          ninja --version
+          clang-format --version
+          clang-tidy --version
+          doxygen --version
+
+      - name: Configure CMake
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Build
+        run: cmake --build build
+
+      - name: clang-format check
+        run: |
+          git ls-files -z -- '*.c' '*.h' '*.cpp' '*.hpp' | \
+            xargs -0 -r clang-format --dry-run --Werror
+        continue-on-error: false
+
+      - name: clang-tidy
+        run: |
+          if [ -f build/compile_commands.json ]; then
+            clang-tidy -p build --quiet $(git ls-files '*.cpp' '*.c')
+          else
+            echo "compile_commands.json not found, skipping clang-tidy"
+            exit 1
+          fi
+        continue-on-error: false
+
+      - name: Generate Doxygen documentation
+        run: |
+          doxygen Doxyfile
+          test -f build/docs/html/index.html
+        continue-on-error: false
+
+      - name: Upload Doxygen artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: doxygen-html
+          path: build/docs/html/
+          retention-days: 7
