@@ -3,11 +3,31 @@
 #include <gtk/gtk.h>
 #include <iostream>
 
+#include "gui/sector_layout.hpp"
+
 static void activate(GtkApplication *app, gpointer user_data) {
   (void)user_data;
   GtkWidget *window = gtk_application_window_new(app);
   gtk_window_set_title(GTK_WINDOW(window), "PaperGoose_Code");
   gtk_window_set_default_size(GTK_WINDOW(window), 1920, 1080);
+
+  sector_layout_t layout;
+
+  GtkWidget *btn_top_left = gtk_button_new_with_label("Top Left");
+  GtkWidget *btn_top_right = gtk_button_new_with_label("Top Right");
+  GtkWidget *btn_bottom = gtk_button_new_with_label("Down (both bottom)");
+
+  if (!layout.attach(btn_top_left, layout_region_t::top_left)) {
+    g_warning("failed to attach top_left");
+  }
+  if (!layout.attach(btn_top_right, layout_region_t::top_right)) {
+    g_warning("failed to attach top_right");
+  }
+  if (!layout.attach(btn_bottom, layout_region_t::down)) {
+    g_warning("failed to attach down");
+  }
+
+  gtk_window_set_child(GTK_WINDOW(window), layout.widget());
   gtk_window_present(GTK_WINDOW(window));
 }
 

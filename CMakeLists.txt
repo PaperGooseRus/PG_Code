@@ -221,8 +221,11 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/config)
 endif()
 
 # Smoke test of the actual application target (not an arbitrary CMake helper).
+# Приложение открывает GUI-окно и не завершается само; передаём --smoke-test,
+# чтобы main() сразу вышел с кодом 0 и CTest не ждал закрытия окна.
 include(CTest)
 if(BUILD_TESTING)
-    add_test(NAME application_smoke COMMAND $<TARGET_FILE:${PROJECT_NAME}>)
+    add_test(NAME application_smoke
+        COMMAND $<TARGET_FILE:${PROJECT_NAME}> --smoke-test)
     set_tests_properties(application_smoke PROPERTIES TIMEOUT 15 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 endif()
